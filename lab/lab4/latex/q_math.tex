@@ -1,0 +1,133 @@
+\graphicspath{ {images/} }
+
+\titledquestion{Attention Exploration}[14]
+\label{sec:analysis}
+
+Multi-head self-attention is the core modeling component of Transformers.
+In this question, we'll get some practice working with the self-attention equations, and motivate why multi-headed self-attention can be preferable to single-headed self-attention.
+
+Recall that attention can be viewed as an operation on a \textit{query} vector $q\in\mathbb{R}^d$, a set of \textit{value} vectors $\{v_1,\dots,v_n\}, v_i\in\mathbb{R}^d$, and a set of \textit{key} vectors $\{k_1,\dots,k_n\}, k_i \in \mathbb{R}^d$, specified as follows:
+\begin{align}
+&c = \sum_{i=1}^{n} v_i \alpha_i \\
+&\alpha_i = \frac{\exp(k_i^\top q)}{\sum_{j=1}^{n} \exp(k_j^\top q)}
+\end{align} 
+with $alpha = \{\alpha_1, \ldots, \alpha_n\}$ termed the ``attention weights''. 
+Observe that the output $c\in\mathbb{R}^d$ is an average over the value vectors weighted with respect to $\alpha$.
+
+\begin{parts}
+
+\part[3] \label{copying} \textbf{Copying in attention.} One advantage of attention is that it's particularly easy to ``copy'' a value vector to the output $c$. In this problem, we'll motivate why this is the case.
+
+\begin{subparts}
+    \subpart[2] The distribution $\alpha$ is typically relatively ``diffuse''; the probability mass is spread out between many different $\alpha_i$. However, this is not always the case. \textbf{Describe} (in one sentence) under what conditions the categorical distribution $\alpha$ puts almost all of its weight on some $\alpha_j$, where $j \in \{1, \ldots, n\}$ (i.e. $\alpha_j \gg \sum_{i \neq j} \alpha_i$). What must be true about the query $q$ and/or the keys $\{k_1,\dots,k_n\}$?
+
+    \ifans{This happens when one logit dominates the softmax, i.e., for some $j$, $k_j^\top q \gg k_i^\top q$ for all $i\neq j$ (for example, $q$ is strongly aligned with $k_j$ and less aligned with the other keys, potentially with large norm), so that $\alpha_j\approx 1$.}
+
+    \subpart[1] Under the conditions you gave in (i), \textbf{describe} the output $c$. 
+
+    \ifans{Since $\alpha_j\approx 1$ and $\alpha_i\approx 0$ for $i\neq j$, the attention output is $c=\sum_i \alpha_i v_i\approx v_j$, i.e., attention effectively copies the $j$-th value vector.}
+
+\end{subparts}
+
+
+\part[2]\textbf{An average of two.} 
+\label{q_avg_of_two}
+Instead of focusing on just one vector $v_j$, a Transformer model might want to incorporate information from \textit{multiple} source vectors.
+
+Consider the case where we instead want to incorporate information from \textbf{two} vectors $v_a$ and $v_b$, with corresponding key vectors $k_a$ and $k_b$.
+Assume that (1) all key vectors are orthogonal, so $k_i^\top k_j = 0$ for all $i \neq j$; and (2) all key vectors have norm $1$.
+\textbf{Find an expression} for a query vector $q$ such that $c \approx \frac{1}{2}(v_a + v_b)$, and \textbf{justify your answer}.\footnote{Hint: while the softmax function will never \textit{exactly} average the two vectors, you can get close by using a large scalar multiple in the expression.} (Recall what you learned in part~(\ref{copying}).)
+
+\ifans{Choose
+\[
+q = \lambda(\,k_a + k_b\,),\qquad \lambda \gg 1.
+\]
+Since keys are orthogonal and unit norm, we have
+\[
+k_a^\top q = \lambda,\quad k_b^\top q = \lambda,\quad k_i^\top q = 0\ \ (i\neq a,b).
+\]
+Hence
+\[
+\alpha_a=\alpha_b=\frac{e^{\lambda}}{2e^{\lambda}+(n-2)},
+\qquad
+\alpha_i=\frac{1}{2e^{\lambda}+(n-2)}\ \ (i\neq a,b).
+\]
+As $\lambda\to\infty$, $\alpha_a,\alpha_b\to \frac12$ and all other $\alpha_i\to 0$, so
+\[
+c=\sum_i \alpha_i v_i \approx \frac12(v_a+v_b).
+\]}
+
+\part[5]\textbf{Drawbacks of single-headed attention:} \label{q_problem_with_single_head}
+In the previous part, we saw how it was \textit{possible} for a single-headed attention to focus equally on two values.
+The same concept could easily be extended to any subset of values.
+In this question we'll see why it's not a \textit{practical} solution.
+
+Consider a set of key vectors $\{k_1,\dots,k_n\}$ that are now randomly sampled, $k_i\sim \mathcal{N}(\mu_i, \Sigma_i)$, where the means $\mu_i \in \mathbb{R}^d$ are known to you, but the covariances $\Sigma_i$ are unknown (unless specified otherwise in the question).
+Further, assume that the means $\mu_i$ are all perpendicular; $\mu_i^\top \mu_j = 0$ if $i\not=j$, and unit norm, $\|\mu_i\|=1$.
+
+\begin{subparts}
+\subpart[2] Assume that the covariance matrices are $\Sigma_i = \alpha I, \forall i \in \{1, 2, \ldots, n\}$, for vanishingly small $\alpha$.
+Design a query $q$ in terms of the $\mu_i$ such that as before, $c\approx \frac{1}{2}(v_a + v_b)$, and provide a brief argument as to why it works.
+
+\ifans{Use
+\[
+q = \lambda(\mu_a+\mu_b),\qquad \lambda\gg 1.
+\]
+Because $\Sigma_i=\alpha I$ with tiny $\alpha$, each sampled key is close to its mean: $k_i\approx \mu_i$. Since the means are orthogonal and unit norm, $k_a^\top q\approx \lambda$, $k_b^\top q\approx \lambda$, and $k_i^\top q\approx 0$ for $i\neq a,b$. Therefore softmax gives $\alpha_a\approx \alpha_b\approx \frac12$ and other weights near $0$, so $c\approx \frac12(v_a+v_b)$.}
+
+\subpart[3] Though single-headed attention is resistant to small perturbations in the keys, some types of larger perturbations may pose a bigger issue. In some cases, one key vector $k_a$ may be larger or smaller in norm than the others, while still pointing in the same direction as $\mu_a$.\footnote{Unlike the original Transformer, newer Transformer models apply layer normalization before attention. In these pre-layernorm models, norms of keys cannot be too different which makes the situation in this question less likely to occur.}
+
+As an example, let us consider a covariance for item $a$ as $\Sigma_a = \alpha I + \frac{1}{2}(\mu_a\mu_a^\top)$ for vanishingly small $\alpha$ (as shown in figure \ref{ka_plausible}). This causes $k_a$ to point in roughly the same direction as $\mu_a$, but with large variances in magnitude. Further, let $\Sigma_i = \alpha I$ for all $i \neq a$.
+\begin{figure}[h]
+\centering
+\captionsetup{justification=centering,margin=2cm}
+\includegraphics[width=0.35\linewidth]{images/ka_plausible.png}
+\caption{The vector $\mu_a$ (shown here in 2D as an example), with the range of possible values of $k_a$ shown in red. As mentioned previously, $k_a$ points in roughly the same direction as $\mu_a$, but may have larger or smaller magnitude.}
+\label{ka_plausible}
+\end{figure}
+
+When you sample $\{k_1,\dots,k_n\}$ multiple times, and use the $q$ vector that you defined in part i., what do you expect the vector $c$ will look like qualitatively for different samples? Think about how it differs from part (i) and how $c$'s variance would be affected.
+
+\ifans{With $q=\lambda(\mu_a+\mu_b)$, the score for item $b$ stays relatively stable (since $k_b$ has small isotropic noise), but the score for item $a$ now varies a lot because $k_a$ has large variance along $\mu_a$ (its norm along that direction changes significantly). Since attention uses exponentials, these score fluctuations cause large swings in $\alpha_a$: in some samples $\alpha_a$ dominates and $c$ is close to $v_a$, while in others $\alpha_a$ is smaller and $c$ moves closer to $v_b$ (with tiny mass on others). So compared with part (i), $c$ has much larger variance and less consistent averaging near $\frac12(v_a+v_b)$.}
+\end{subparts}
+
+\part[3]\textbf{Benefits of multi-headed attention:} \label{q_multi_head}
+Now we'll see some of the power of multi-headed attention.
+We'll consider a simple version of multi-headed attention which is identical to single-headed self-attention as we've presented it, except two query vectors ($q_1$ and $q_2$) are defined, which leads to a pair of vectors ($c_1$ and $c_2$), each the output of single-headed attention given its respective query vector.
+The final output of the multi-headed attention is their average, $\frac{1}{2}(c_1+c_2)$.
+
+As in question 1(\ref{q_problem_with_single_head}), consider a set of key vectors $\{k_1,\dots,k_n\}$ that are randomly sampled, $k_i\sim \mathcal{N}(\mu_i, \Sigma_i)$, where the means $\mu_i$ are known to you, but the covariances $\Sigma_i$ are unknown.
+Also as before, assume that the means $\mu_i$ are mutually orthogonal; $\mu_i^\top \mu_j = 0$ if $i\not=j$, and unit norm, $\|\mu_i\|=1$.
+
+\begin{subparts}
+\subpart[1]
+Assume that the covariance matrices are $\Sigma_i=\alpha I$, for vanishingly small $\alpha$.
+Design $q_1$ and $q_2$ in terms of $\mu_i$ such that $c$ is approximately equal to $\frac{1}{2}(v_a+v_b)$. 
+Note that $q_1$ and $q_2$ should have different expressions.
+
+\ifans{Choose two specialized queries
+\[
+q_1=\lambda\mu_a,\qquad q_2=\lambda\mu_b,\qquad \lambda\gg 1.
+\]
+With tiny isotropic noise, $k_a\approx\mu_a$ and $k_b\approx\mu_b$. Since means are orthogonal/unit norm, under $q_1$ we get $k_a^\top q_1\approx\lambda$ and other scores near $0$, so $c_1\approx v_a$; similarly under $q_2$, $c_2\approx v_b$. Therefore the multi-head output
+\[
+c=\frac12(c_1+c_2)\approx \frac12(v_a+v_b).
+\]}
+
+\subpart[2]
+Assume that the covariance matrices are $\Sigma_a=\alpha I + \frac{1}{2}(\mu_a\mu_a^\top)$ for vanishingly small $\alpha$, and $\Sigma_i=\alpha I$  for all $i \neq a$.
+Take the query vectors $q_1$ and $q_2$ that you designed in part i.
+What, qualitatively, do you expect the output $c$ to look like across different samples of the key vectors? Explain briefly in terms of variance in $c_1$ and $c_2$. You can ignore cases in which $k_a^\top q_i < 0$.
+
+\ifans{Using $q_1=\lambda\mu_a$ and $q_2=\lambda\mu_b$: $c_1$ is the head attending to item $a$, so it has higher variance across samples because $k_a$ has large magnitude variation along $\mu_a$; in contrast, $c_2$ remains stable (close to $v_b$) since $k_b$ only has tiny isotropic noise. Hence
+\[
+c=\frac12(c_1+c_2)
+\]
+still fluctuates, but less than single-head attention: the instability is largely confined to one head and then diluted by averaging with the stable head. Qualitatively, outputs stay centered near $\frac12(v_a+v_b)$ with moderate variance, instead of swinging as strongly toward one value.}
+\end{subparts}
+
+\part[1] Based on part~(\ref{q_multi_head}), briefly summarize how multi-headed attention overcomes the drawbacks of single-headed attention that you identified in part~(\ref{q_problem_with_single_head}).
+
+\ifans{Single-headed attention uses one softmax over all keys, so noise in one key's magnitude can strongly distort the whole weighting and make $c$ unstable. Multi-headed attention splits this into multiple specialized queries (e.g., one head for $a$, one for $b$), so variance/noise in one key mostly affects only one head; averaging heads then reduces sensitivity and yields a more robust output near the desired combination.}
+
+\end{parts}

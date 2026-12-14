@@ -1,0 +1,53 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+.ipynb_checkpoints/
+.DS_Store
+Thumbs.db
+
+# Virtual environments
+.venv/
+
+# Local-only third-party repo (not uploaded)
+nanoVLM/
+
+# Model weights / checkpoints / training artifacts
+*.pt
+*.pth
+*.bin
+*.bin.optim
+*.params
+*.safetensors
+*.weights
+*.ckpt
+*.pkl
+*.npy
+*.predictions
+*.tfevents.*
+wandb/
+lab/**/expt/
+lab/**/results/
+lab/**/output/
+lab/**/outputs/
+lab/**/runs/
+lab/huggingface_tutorial/sample_hf_trainer/
+
+# Course datasets and provided/generated data files
+lab/final_lab/data/
+lab/final_lab/predictions/
+lab/final_lab/result.txt
+lab/final_lab/minBERT/sanity_check.data
+lab/lab2/data/
+lab/lab3/zh_en_data/
+lab/lab3/sanity_check_en_es_data/
+lab/lab3/*.model
+lab/lab3/*.vocab
+lab/lab3/vocab.json
+lab/lab4/birth_*.tsv
+lab/lab4/wiki.txt
+lab/lab4/london_baseline_accuracy.txt
+lab/huggingface_tutorial/e2e-dataset/
